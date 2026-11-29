@@ -2,10 +2,10 @@
   "version": 2,
   "data": {
     "clavis-shell": {
-      "version": "20261126.003516",
-      "revision": "5a06b68e9cc02ad4ef0d379be249b73ebe6c5b91",
-      "url": "https://github.com/wxmyyds/quickshell/commit/5a06b68e9cc02ad4ef0d379be249b73ebe6c5b91",
-      "revision_creation_time": "2026-11-26T00:35:16Z"
+      "version": "20261129.120524",
+      "revision": "87e8f000c332e13ada14afc3d666ff86150e0c55",
+      "url": "https://github.com/wxmyyds/quickshell/commit/87e8f000c332e13ada14afc3d666ff86150e0c55",
+      "revision_creation_time": "2026-11-29T12:05:24Z"
     },
     "dux-files": {
       "version": "v2.1.2",
@@ -27,10 +27,10 @@
       "url": "https://aur.archlinux.org/packages/libcava"
     },
     "neriplayer": {
-      "version": "NeriPlayer-26.11.39717",
-      "gitref": "refs/tags/NeriPlayer-26.11.39717",
-      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.11.39717",
-      "creation_time": "2026-11-28T06:22:11Z"
+      "version": "NeriPlayer-26.11.40996",
+      "gitref": "refs/tags/NeriPlayer-26.11.40996",
+      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.11.40996",
+      "creation_time": "2026-11-29T03:44:37Z"
     },
     "qt6-m3shapes-git": {
       "version": "r38.6875533-1",
