@@ -1239,7 +1239,7 @@ mod tests {
     fn clavis_dependency_order_includes_all_runtime_packages() {
         let catalog: Catalog = serde_json::from_str(include_str!("../packages.json")).unwrap();
         let order = dependency_order(&catalog, &["clavis-shell".to_owned()]).unwrap();
-        assert_eq!(order, vec!["key-cli", "libcava", "qt6-m3shapes-git", "clavis-shell"].into_iter().map(str::to_owned).collect::<Vec<_>>());
+        assert_eq!(order, vec!["key-cli", "libcava", "clavis-shell"].into_iter().map(str::to_owned).collect::<Vec<_>>());
     }
 
     fn transaction_metadata(name: &str) -> PackageMetadata {

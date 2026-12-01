@@ -2,13 +2,13 @@
   "schema_version": 1,
   "packages": [
     { "name": "cpkg", "description": "GHCR cloud package client for Arch Linux" },
-    { "name": "clavis-shell", "description": "Clavis fork with display-only Cirrus socket lyrics", "depends": ["key-cli", "libcava", "qt6-m3shapes-git"] },
+    { "name": "clavis-shell", "description": "Clavis fork with display-only Cirrus socket lyrics", "depends": ["key-cli", "libcava"] },
     { "name": "dux-files", "description": "Dux Labs Wayland file manager" },
     { "name": "google-chrome", "description": "Google Chrome stable for Arch Linux" },
     { "name": "key-cli", "description": "Clavis companion CLI and system metrics service" },
     { "name": "libcava", "description": "Cava library built for Clavis Shell" },
     { "name": "neriplayer", "description": "NeriPlayer Desktop" },
-    { "name": "qt6-m3shapes-git", "description": "Qt 6 Material 3 shapes library for Clavis Shell" },
+    { "name": "qt6-m3shapes-git", "description": "Standalone Qt 6 Material 3 shapes library" },
     { "name": "wechat", "description": "Tencent WeChat for Linux" }
   ]
 }

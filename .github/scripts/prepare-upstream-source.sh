@@ -6,16 +6,12 @@ repo="${1:?usage: prepare-upstream-source.sh OWNER/REPO PKGBASE PACKAGE_DIRECTOR
 pkgbase="${2:?usage: prepare-upstream-source.sh OWNER/REPO PKGBASE PACKAGE_DIRECTORY}"
 dest="${3:?usage: prepare-upstream-source.sh OWNER/REPO PKGBASE PACKAGE_DIRECTORY}"
 case "$repo:$pkgbase" in
-    wxmyyds/quickshell:clavis-shell|StatIndet/key-cli:key-cli) ;;
+    StatIndet/key-cli:key-cli) ;;
     *) printf 'Unsupported upstream package mapping: %s:%s\n' "$repo" "$pkgbase" >&2; exit 2 ;;
 esac
 
-source_ref="${4:-main}"
-git check-ref-format "refs/heads/$source_ref" >/dev/null || { echo 'Invalid source ref' >&2; exit 2; }
-if [[ "$pkgbase" == key-cli && "$source_ref" != main ]]; then
-    echo 'key-cli builds must use upstream main' >&2
-    exit 2
-fi
+[[ $# == 3 ]] || { echo 'Expected exactly three arguments; key-cli uses upstream main' >&2; exit 2; }
+source_ref=main
 
 build_date="${BUILD_DATE:-$(TZ=Asia/Shanghai date +%F)}"
 run_number="${GITHUB_RUN_NUMBER:-1}"

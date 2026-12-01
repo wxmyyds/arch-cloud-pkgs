@@ -17,11 +17,11 @@
 
 `.github/nvchecker.toml` 声明各包的上游版本来源，`.github/workflows/check-updates.yml` 每日 `05:23 UTC` 运行检查。有更新时只触发对应包构建；版本基线仅在所有条目都成功取到版本后推进。
 
-手动运行检查 workflow 时 `dry_run` 默认开启，只报告结果；更新检测报告保留 3 天。正式构建时，版本和校验值仍由对应 `PKGBUILD` 解析并验证；nvchecker 结果只用于发现变化。
+手动运行检查 workflow 时 `dry_run` 默认开启，只报告结果；更新检测报告保留 3 天。构建类包的版本和校验值由对应 `PKGBUILD` 解析并验证；Clavis 由 `download-clavis-release.sh` 解析正式 Release 的 tag、唯一 x86_64 包和校验清单。nvchecker 结果只用于发现变化。
 
 ## 新增或修改包
 
-1. 本仓库负责构建的包在 `pkgs/<包名>/` 添加 `PKGBUILD`；需要构建缓存或额外依赖时添加 `build.conf`。上游已经构建并提供完整 Arch 包的外部生产者使用下方统一发布接口；Cirrus 仅走此接口，不新增重复的 PKGBUILD、构建或发布工作流。
+1. 本仓库负责构建的包在 `pkgs/<包名>/` 添加 `PKGBUILD`；需要构建缓存或额外依赖时添加 `build.conf`。Clavis 是已收录包的 Release 导入：保留包目录和元数据标记，由统一 workflow 下载原包并复用校验与发布步骤，不运行 makepkg。外部生产者也可在自身 Release 调用下方统一发布接口；Cirrus 仅走此接口，不新增重复的 PKGBUILD、构建或发布工作流。
 
    AUR 包（`libcava`、`qt6-m3shapes-git`）由 `build-aur-package.sh` 现克隆 AUR 的 PKGBUILD 构建，仓库内的 `PKGBUILD` 仅为占位。若要重编并发布新产物（例如运行库 ABI/soname 变化），在 `pkgs/<包名>/pkgrel` 写入目标 pkgrel：脚本先完成源码验证、提取、prepare 与 VCS pkgver 更新，再覆盖克隆出的 PKGBUILD，并用同一已准备的源码快照构建，最终检查产物 pkgrel 必须等于指定值。这样可避免动态 pkgver 变化把 override 重置回 1。AUR 上游 pkgrel 恒为 1，不抬的话会命中已发布的不可变 OCI tag；摘要不同会使发布明确失败，相同摘要的重试才幂等跳过。发布后将新版本同步到 `.github/nvchecker/oldver.json` 的对应条目。
 2. 更新 [PACKAGES.md](../PACKAGES.md)；若需通过 cpkg 发布，同时更新 [`cpkg/packages.json`](../cpkg/packages.json)。
@@ -55,13 +55,23 @@ PACKAGE_NAME=cirrus PUBLISH=false \
 
 ## 相关文档
 
-Clavis 从自维护 [wxmyyds/quickshell](https://github.com/wxmyyds/quickshell) 的 `main` 构建，
-源码修改直接提交 fork，不再维护或叠加 `pkgs/clavis-shell/patches`。`key-cli` 仍从 `StatIndet/key-cli` 构建。
-自动更新检测同样跟踪 fork 的 `main`；更换来源时保留当前相同提交的版本基线，不伪造尚未合并的版本。
+Clavis 直接接收自维护 [wxmyyds/quickshell](https://github.com/wxmyyds/quickshell)
+最新正式 Release 的 `clavis-shell-<version>-<pkgrel>-x86_64.pkg.tar.zst`。
+`download-clavis-release.sh` 先固定 tag，再下载唯一匹配包及 `SHA256SUMS`，
+校验 SHA-256、`.PKGINFO` 的包名、完整版本与架构，随后复用现有 namcap、artifact
+和 OCI 发布流程。包字节和 pkgrel 保持上游原样，不克隆源码、不重打包，
+无 Release、缺少资产或校验不一致均直接失败，不回退到源码或 Check artifact。
 
-手动构建 `clavis-shell` 可设置 `clavis_ref` 为 fork 特性分支并保持 `publish=false`，
-用于在 fork PR 合并前验证源码、测试及包；该输入不改变正式跟踪源，非 main 源码禁止发布。
-应先验证并合并 fork PR，再合并本仓库来源迁移 PR，正式构建仍使用 fork 的 `main`。
+`clavis_ref` 源码分支入口及其 Clavis 运行依赖安装链路已删除；源码修改和验证
+在 fork 中完成。`key-cli` 仍从 `StatIndet/key-cli` 的 main 构建，libcava 独立构建；
+仅选择 Clavis 不会再连带重建这两个运行依赖。M3Shapes 已在 Clavis 内置，
+`qt6-m3shapes-git` 只作为独立库保留，不再属于 Clavis 的 cpkg 依赖。
+
+上游检测改为跟踪 fork 的 latest release。迁移时移除旧 main 提交形式的 Clavis
+版本基线，不填入虚构的正式版本。首次启用应先在 fork 发布包含预编译包的
+正式 Release，再在本仓库运行 `Build packages`，选择
+`clavis-shell` 并保持 `publish=false` 验证；正式 GHCR 发布仍遵循主线的发布开关。
+从旧源码构建版本迁移时，cpkg 不会强制降级；正式日期版本需高于已安装版本。
 
 歌词使用 Cirrus 上游 Unix socket v1 协议；字段和发现清单见
 [Cirrus now-playing](https://github.com/wxmyyds/CirrusMusic/tree/master/tools/now-playing)。

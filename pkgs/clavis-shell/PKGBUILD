@@ -1,9 +1,9 @@
-# Replaced in CI from wxmyyds/quickshell main (or an explicit artifact-only feature ref).
-# This stub supplies build metadata only; CI replaces it before makepkg.
+# Metadata marker for the unified pipeline; this file is never passed to makepkg.
+# CI imports the original wxmyyds/quickshell Release .pkg.tar.zst without rebuilding.
 pkgname=clavis-shell
 pkgver=0
 pkgrel=1
-pkgdesc='Cloud-built maintained Clavis fork'
+pkgdesc='Precompiled Clavis package from the maintained fork release'
 arch=('x86_64')
 namcap_check=true
 package() { return 1; }

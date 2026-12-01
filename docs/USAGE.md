@@ -28,7 +28,7 @@ cpkg -Syu
 
 ## 安装方式
 
-**通过 GHCR**：客户端会解析云端依赖并安装，例如 `cpkg -S clavis-shell` 会一并处理 `key-cli`、`libcava` 和 `qt6-m3shapes-git`。
+**通过 GHCR**：客户端会解析云端依赖并安装，例如 `cpkg -S clavis-shell` 会一并处理 `key-cli` 和 `libcava`；M3Shapes 已内置，不再额外安装。
 
 首次安装的云端依赖先用 `pacman -U --asdeps` 单独成为一个事务，然后再安装你请求的包，因此本地数据库会把它们记为「作为依赖安装」，`sudo pacman -Rns clavis-shell` 能连同不再需要的依赖一起清掉。已经被显式安装过的包（以及需要一并升级的已装依赖）留在主事务里处理，安装原因保持不变；若你自行传入 `--asdeps` 或 `--asexplicit`，cpkg 尊重该选择并退回单个事务。需要拆成两次事务时 cpkg 会调用两次 pacman，sudo 凭据缓存通常只需输入一次密码。
 
@@ -38,7 +38,7 @@ cpkg -Syu
 sudo pacman -U *.pkg.tar.zst
 ```
 
-手动安装 Clavis 时需要同时下载其四个包的 artifact。`key-cli` 包只含 CLI，不含需单独授权的键盘/CPU 权限包。
+手动安装 Clavis 时需分别获取 `clavis-shell`、`key-cli`、`libcava` 三个包。Clavis 来自 fork 的正式 Release 原包，其余两包继续由本仓库独立构建；单独选择 Clavis 不会再自动构建运行依赖。`key-cli` 包只含 CLI，不含需单独授权的键盘/CPU 权限包。
 
 客户端只支持 Linux x86_64 和 aarch64。多架构版本通过 OCI index 精确选择当前架构，并校验 leaf manifest 的类型、大小和 SHA-256；缺少架构、重复条目或元数据错误会失败，不会选择其他架构。单文件发布仍使用原生 OCI manifest，允许原生架构或 `any` 包。下载文件统一保留标准 `.pkg.tar.zst` 后缀。
 

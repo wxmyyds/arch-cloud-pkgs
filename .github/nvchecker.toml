@@ -47,13 +47,13 @@ source = "github"
 github = "duxlabs-dev/dux-files"
 use_latest_release = true
 
-# Clavis 两件套是"克隆上游 main 当前源码"构建的，因此跟踪 main 的最新提交时间
-# 而不是 release tag——上游发版并不覆盖所有提交。
+# Clavis 只接收正式 Release 的预编译 Arch 包，跟踪 latest release。
 [clavis-shell]
 source = "github"
 github = "wxmyyds/quickshell"
-branch = "main"
+use_latest_release = true
 
+# key-cli 仍从 main 源码构建，跟踪最新提交。
 [key-cli]
 source = "github"
 github = "StatIndet/key-cli"

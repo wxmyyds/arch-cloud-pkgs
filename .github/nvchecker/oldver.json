@@ -1,12 +1,6 @@
 {
   "version": 2,
   "data": {
-    "clavis-shell": {
-      "version": "20261130.082637",
-      "revision": "e9b00c9bfd73b22a2fd5ef6ad991048414f2a89c",
-      "url": "https://github.com/wxmyyds/quickshell/commit/e9b00c9bfd73b22a2fd5ef6ad991048414f2a89c",
-      "revision_creation_time": "2026-11-30T08:26:37Z"
-    },
     "dux-files": {
       "version": "v2.1.2",
       "gitref": "refs/tags/v2.1.2",

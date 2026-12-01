@@ -26,6 +26,6 @@ cpkg -Syu
 ## 维护
 
 - [构建、上游检测与新增包流程](docs/MAINTAINERS.md)
-- [Clavis Shell 临时补丁说明](pkgs/clavis-shell/patches/README.md)
+- [Clavis Shell 正式 Release](https://github.com/wxmyyds/quickshell/releases/latest)（云仓校验后转发预编译 Arch 原包）
 
 构建与发布状态以 GitHub Actions 为准；本仓库不要求在本机运行 `makepkg`。
