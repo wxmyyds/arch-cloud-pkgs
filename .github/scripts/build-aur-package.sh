@@ -4,7 +4,7 @@ set -euo pipefail
 package="${1:?usage: build-aur-package.sh PACKAGE DESTINATION}"
 destination="${2:?usage: build-aur-package.sh PACKAGE DESTINATION}"
 case "$package" in
-    libcava|qt6-m3shapes-git) ;;
+    libcava) ;;
     *) echo "Unsupported AUR package: $package" >&2; exit 1 ;;
 esac
 

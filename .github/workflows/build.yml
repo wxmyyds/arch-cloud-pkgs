@@ -93,7 +93,7 @@ jobs:
                 printf '%s\n' clavis-shell
               fi
               if printf '%s\n' "$CHANGED" | grep -Fxq '.github/scripts/build-aur-package.sh'; then
-                printf '%s\n' libcava qt6-m3shapes-git
+                printf '%s\n' libcava
               fi
               if printf '%s\n' "$CHANGED" | grep -Eq '^cpkg/|^\.github/workflows/cpkg\.yml$'; then
                 printf '%s\n' cpkg
@@ -122,7 +122,7 @@ jobs:
           aux_pkgs=()
           for n in "${names[@]}"; do
             case "$n" in
-              key-cli|libcava|qt6-m3shapes-git) aux_pkgs+=("$n") ;;
+              key-cli|libcava) aux_pkgs+=("$n") ;;
               *) build_pkgs+=("$n") ;;
             esac
           done

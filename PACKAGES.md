@@ -11,7 +11,6 @@ Cirrus 的双架构外部发布接口已准备好，但它尚未正式首发，�
 | google-chrome | [Google](https://www.google.com/chrome) | Google 官方 Chrome .deb 重打包；版本与 SHA256 从官方 apt 索引动态解析并由 makepkg 落地校验，打包逻辑对齐 AUR 同名包。`paru -Syu` 提示同版本“升级”时跳过 |
 | clavis-shell | [wxmyyds/quickshell](https://github.com/wxmyyds/quickshell) | 直接获取自维护 fork 最新正式 Release 的 x86_64 `.pkg.tar.zst` 原包，校验 `SHA256SUMS` 与 `.PKGINFO` 后发布到 GHCR，不克隆源码、不重编、不修改 pkgrel。需一并安装 `key-cli`、`libcava`；M3Shapes 已内置；通过 Cirrus 上游 Unix socket v1 接口获取歌词与时序，其他播放器可提供 MPRIS `xesam:asText` 纯文本；歌词区仅显示并自动换句，不读歌词文件/缓存或联网搜索 |
 | libcava | [AUR](https://aur.archlinux.org/packages/libcava) | Cava shared library；从 AUR PKGBUILD 云端构建，Clavis Shell 运行库。重编需抬 `pkgs/libcava/pkgrel`（AUR 的 pkgrel 恒为 1，否则不同摘要命中已存在的不可变 OCI tag 会失败） |
-| qt6-m3shapes-git | [AUR](https://aur.archlinux.org/packages/qt6-m3shapes-git) | 独立的 Qt 6 Material 3 Expressive shapes 库；从 AUR PKGBUILD 云端构建，新版 Clavis 已内置，不再依赖此包 |
 | key-cli | [StatIndet/key-cli](https://github.com/StatIndet/key-cli) | Clavis 配套 CLI 与系统指标服务；Actions 克隆上游 main 当前源码并云端编译。artifact 仅包含 key-cli 本体，不包含需单独授权的键盘/CPU 权限包 |
 | neriplayer | [cwuom/NeriPlayer-Desktop](https://github.com/cwuom/NeriPlayer-Desktop) | 多源在线播放音乐客户端（Tauri 2 + Vue 3 + Rust 音频引擎，内置 FFmpeg 解码库）。跟踪 `NeriPlayer-<appver>` 最新 Release，下载官方 amd64 deb 重打包；tag、资产名、metadata 应用版本与 deb control 必须一致，版本保留构建 epoch，SHA256 从 `SHA256SUMS.txt` 校验 |
 | dux-files | [duxlabs-dev/dux-files](https://github.com/duxlabs-dev/dux-files) | Dux Labs 的 Wayland 文件管理器（Quickshell UI + Go daemon，UI 经 go:embed 内嵌）。取官方预编译 linux-amd64 二进制重打包；运行时依赖官方仓库的 `quickshell` |
