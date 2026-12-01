@@ -45,7 +45,7 @@ Cirrus 的 x86_64 / aarch64 Arch 包只在 `wxmyyds/CirrusMusic` 的 Release 中
 
 导入器逐一核对 SHA-256、`.PKGINFO` 的包名、版本和架构；缺少架构、重复资产或两架构版本/pkgrel 不一致均失败。两架构必须一次交给现有 `publish-oci-package.sh`，生成一个版本对应的 OCI index，不能分两次向同一个不可变版本 tag 发布。包字节、pkgrel 与上游声明的 Qt 精确版本、FFmpeg SONAME 依赖保持不变；依赖已漂移时应由上游重新发布原包，不能修改包元数据放宽限制。
 
-Actions 首次验证并正式发布后，确认 GHCR 两架构均可匿名拉取，再单独添加 `cpkg/packages.json` 目录条目；届时用户可通过 `cpkg -S cirrus` 获取本机架构。未首发的包不提前进入可安装目录，避免查询或升级检查失败。不会在上游另接第二条 OCI 发布链路。
+Cirrus 的双架构原包已通过 Actions 验证并正式发布，两个架构均已确认可匿名拉取，现已加入 `cpkg/packages.json`；用户可通过 `cpkg -S cirrus` 获取本机架构。新增其他导入包也应先完成正式发布和匿名下载核验，再添加客户端目录条目；未首发的包不提前进入可安装目录。Cirrus 不在上游另接第二条 OCI 发布链路。
 
 验证必须在 Actions 覆盖：两架构真实包的无凭据验证、单文件 manifest 与多文件 index 生成、版本编码、压缩/名称/版本/架构重复拒绝、客户端 index 选择及错误拒绝，以及包安装链路。Rust 格式化/测试/Clippy/编译和任何包构建均不在本机执行；该操作需要通过 GitHub Actions 执行。正式 GHCR 写入还需检验调用仓库 `GITHUB_TOKEN` 的包权限、同摘要重试与不同摘要拒绝，不能以本地静态检查代替。
 
