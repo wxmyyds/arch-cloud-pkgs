@@ -7,6 +7,7 @@
     { "name": "google-chrome", "description": "Google Chrome stable for Arch Linux" },
     { "name": "key-cli", "description": "Clavis companion CLI and system metrics service" },
     { "name": "libcava", "description": "Cava library built for Clavis Shell" },
+    { "name": "misterdownloadmanager", "description": "Mister Download Manager with browser, video and torrent support" },
     { "name": "neriplayer", "description": "NeriPlayer Desktop" },
     { "name": "wechat", "description": "Tencent WeChat for Linux" }
   ]
