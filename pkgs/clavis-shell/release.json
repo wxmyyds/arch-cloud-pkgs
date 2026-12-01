@@ -1,0 +1,8 @@
+{
+  "repository": "wxmyyds/quickshell",
+  "architectures": [
+    "x86_64"
+  ],
+  "checksums": "SHA256SUMS",
+  "tag_pattern": "^v[1-9][0-9]{3}\\.[1-9][0-9]?\\.[1-9][0-9]?(\\.[1-9][0-9]*)?$"
+}

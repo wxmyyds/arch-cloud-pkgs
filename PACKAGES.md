@@ -2,13 +2,14 @@
 
 本清单记录仓库当前维护的包、上游来源和打包方式。`cpkg` 云端可查询包与依赖关系以 [`cpkg/packages.json`](cpkg/packages.json) 为准。
 
-Cirrus 的双架构外部发布接口已准备好，但它尚未正式首发，目前不加入可安装目录。待 CirrusMusic 上游 Release 通过本仓库唯一发布器上传实际包、并确认 GHCR 可匿名拉取后，再单独加入目录。本仓库不重建 Cirrus，也不创建 `pkgs/cirrus/PKGBUILD`。
+预编译 Arch 包通过 `pkgs/<包名>/release.json` 接入统一 Release 导入流程，保留上游原包字节和 pkgrel；本仓库不重建这些包。Cirrus 首次双架构发布并确认 GHCR 可匿名拉取后，再加入 `cpkg` 可安装目录。
 
 | 包名 | 上游 | 说明 |
 |------|------|------|
 | cpkg | [本仓库](https://github.com/wxmyyds/arch-cloud-pkgs) | GHCR 云端包客户端；由本仓库从当前提交构建并发布。用 `cpkg -S cpkg` 安装，之后可用 `cpkg -Syu` 自更新。目前云端包为 x86_64；客户端 Actions 另提供 aarch64 原生二进制 artifact |
 | wechat | [腾讯微信](https://linux.weixin.qq.com/) | 腾讯官方微信 Linux x86_64 AppImage 重打包为原生包；仅支持 x86_64，版本自动跟随官网。新版 AppImage 改为 AppRun + `wechat-payload.tar` + 摘要清单结构，PKGBUILD 校验 payload SHA-256 后解包到 `/opt/wechat`，不依赖 FUSE、首次 root 安装、AppArmor 或 SUID sandbox |
 | google-chrome | [Google](https://www.google.com/chrome) | Google 官方 Chrome .deb 重打包；版本与 SHA256 从官方 apt 索引动态解析并由 makepkg 落地校验，打包逻辑对齐 AUR 同名包。`paru -Syu` 提示同版本“升级”时跳过 |
+| cirrus | [wxmyyds/CirrusMusic](https://github.com/wxmyyds/CirrusMusic) | 网易云音乐第三方客户端；直接导入最新正式 Release 的 x86_64 / aarch64 `.pkg.tar.zst` 原包，校验 `SHA256SUMS.txt` 与 `.PKGINFO`，两架构以同一 OCI index 发布。保留上游 Qt 精确版本和 FFmpeg SONAME 依赖，不重编、不修改包元数据；首次发布验收后加入 `cpkg` 可安装目录 |
 | clavis-shell | [wxmyyds/quickshell](https://github.com/wxmyyds/quickshell) | 直接获取自维护 fork 最新正式 Release 的 x86_64 `.pkg.tar.zst` 原包，校验 `SHA256SUMS` 与 `.PKGINFO` 后发布到 GHCR，不克隆源码、不重编、不修改 pkgrel。需一并安装 `key-cli`、`libcava`；M3Shapes 已内置；通过 Cirrus 上游 Unix socket v1 接口获取歌词与时序，其他播放器可提供 MPRIS `xesam:asText` 纯文本；歌词区仅显示并自动换句，不读歌词文件/缓存或联网搜索 |
 | libcava | [AUR](https://aur.archlinux.org/packages/libcava) | Cava shared library；从 AUR PKGBUILD 云端构建，Clavis Shell 运行库。重编需抬 `pkgs/libcava/pkgrel`（AUR 的 pkgrel 恒为 1，否则不同摘要命中已存在的不可变 OCI tag 会失败） |
 | key-cli | [StatIndet/key-cli](https://github.com/StatIndet/key-cli) | Clavis 配套 CLI 与系统指标服务；Actions 克隆上游 main 当前源码并云端编译。artifact 仅包含 key-cli 本体，不包含需单独授权的键盘/CPU 权限包 |

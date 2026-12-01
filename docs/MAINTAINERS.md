@@ -17,11 +17,11 @@
 
 `.github/nvchecker.toml` 声明各包的上游版本来源，`.github/workflows/check-updates.yml` 每日 `05:23 UTC` 运行检查。有更新时只触发对应包构建；版本基线仅在所有条目都成功取到版本后推进。
 
-手动运行检查 workflow 时 `dry_run` 默认开启，只报告结果；更新检测报告保留 3 天。构建类包的版本和校验值由对应 `PKGBUILD` 解析并验证；Clavis 由 `download-clavis-release.sh` 解析正式 Release 的 tag、唯一 x86_64 包和校验清单。nvchecker 结果只用于发现变化。
+手动运行检查 workflow 时 `dry_run` 默认开启，只报告结果；更新检测报告保留 3 天。构建类包的版本和校验值由对应 `PKGBUILD` 解析并验证；预编译 Arch 包由 `download-release-packages.sh` 根据 `release.json` 解析正式 Release 的 tag、各架构唯一原包和校验清单。nvchecker 结果只用于发现变化。
 
 ## 新增或修改包
 
-1. 本仓库负责构建的包在 `pkgs/<包名>/` 添加 `PKGBUILD`；需要构建缓存或额外依赖时添加 `build.conf`。Clavis 是已收录包的 Release 导入：保留包目录和元数据标记，由统一 workflow 下载原包并复用校验与发布步骤，不运行 makepkg。外部生产者也可在自身 Release 调用下方统一发布接口；Cirrus 仅走此接口，不新增重复的 PKGBUILD、构建或发布工作流。
+1. 本仓库负责构建的包在 `pkgs/<包名>/` 添加 `PKGBUILD`；需要构建缓存或额外依赖时添加 `build.conf`。已有 Arch 原包的项目只添加 `release.json`，声明 `repository`、完整 `architectures` 集合、`checksums` 文件名和锚定的 `tag_pattern`，不添加占位 PKGBUILD。Clavis 与 Cirrus 共用现有 workflow 的 Release 导入、校验和发布步骤，不运行 makepkg，不另设构建或发布链路。
 
    AUR 包 `libcava` 由 `build-aur-package.sh` 现克隆 AUR 的 PKGBUILD 构建，仓库内的 `PKGBUILD` 仅为占位。若要重编并发布新产物（例如运行库 ABI/soname 变化），在 `pkgs/<包名>/pkgrel` 写入目标 pkgrel：脚本先完成源码验证、提取、prepare 与 VCS pkgver 更新，再覆盖克隆出的 PKGBUILD，并用同一已准备的源码快照构建，最终检查产物 pkgrel 必须等于指定值。这样可避免动态 pkgver 变化把 override 重置回 1。AUR 上游 pkgrel 恒为 1，不抬的话会命中已发布的不可变 OCI tag；摘要不同会使发布明确失败，相同摘要的重试才幂等跳过。发布后将新版本同步到 `.github/nvchecker/oldver.json` 的对应条目。
 2. 更新 [PACKAGES.md](../PACKAGES.md)；若需通过 cpkg 发布，同时更新 [`cpkg/packages.json`](../cpkg/packages.json)。
@@ -41,15 +41,11 @@
 - 版本 tag 已存在时，只有根 manifest/index 摘要完全相同才可幂等跳过；任何不同摘要（包括架构集合或元数据变化）都失败，必须抬版本或 pkgrel。
 - `PUBLISH=false` 完成全部包验证、leaf/index 生成和 SHA-256 计算，输出一行 JSON 验证报告后退出；不访问网络、不请求 token、不需要认证。仓库现有构建流程在不发布时也执行这个相同入口。
 
-Cirrus 的两个 Arch 包只在 `wxmyyds/CirrusMusic` 的 Release 中构建。本仓库提供统一发布器，当前暂不收录 Cirrus 的 `cpkg/packages.json` 目录条目；不添加 `pkgs/cirrus/PKGBUILD`、nvchecker 条目或第二套发布工作流。Cirrus Release 用 `actions/checkout` 检出 `repository: wxmyyds/arch-cloud-pkgs`、`ref: main`、`path: build/cpkg-repository`，其 `packaging/linux/arch/cpkg/` 包装器把两个已构建的实际路径作为位置参数交给本发布器：
+Cirrus 的 x86_64 / aarch64 Arch 包只在 `wxmyyds/CirrusMusic` 的 Release 中构建。本仓库通过 `pkgs/cirrus/release.json` 声明上游和完整架构集合，由 `download-release-packages.sh` 固定最新正式 tag，再下载 `SHA256SUMS.txt` 和各架构唯一原包。Clavis 的单架构原包也使用同一个导入器，配置位于 `pkgs/clavis-shell/release.json`；旧的专用下载脚本和占位 PKGBUILD 已移除。
 
-```bash
-PACKAGE_NAME=cirrus PUBLISH=false \
-  bash build/cpkg-repository/.github/scripts/publish-oci-package.sh \
-    "$x86_64_package" "$aarch64_package"
-```
+导入器逐一核对 SHA-256、`.PKGINFO` 的包名、版本和架构；缺少架构、重复资产或两架构版本/pkgrel 不一致均失败。两架构必须一次交给现有 `publish-oci-package.sh`，生成一个版本对应的 OCI index，不能分两次向同一个不可变版本 tag 发布。包字节、pkgrel 与上游声明的 Qt 精确版本、FFmpeg SONAME 依赖保持不变；依赖已漂移时应由上游重新发布原包，不能修改包元数据放宽限制。
 
-上例在 Actions 中由调用方给两个变量赋实际包路径；`GITHUB_REPOSITORY` 保持调用方 CirrusMusic，生成目标为 `ghcr.io/wxmyyds/cirrus`。验证时保持 `PUBLISH=false`；正式 Release 才设为 `true` 并传入 job 的 `GITHUB_TOKEN`。若包装器提供 `cpkg_ref`，其默认必须为 `main`，仅 `publish=false` 时允许特性分支，限制由调用方 Release/包装器执行。先合入发布器，再由上游完成首次正式发布并确认 GHCR 可匿名拉取，最后单独添加 `cpkg/packages.json` 与包清单条目；届时用户才可通过 `cpkg -S cirrus` 获取本机架构。未首发的包不提前进入可安装目录，避免查询或升级检查失败。
+Actions 首次验证并正式发布后，确认 GHCR 两架构均可匿名拉取，再单独添加 `cpkg/packages.json` 目录条目；届时用户可通过 `cpkg -S cirrus` 获取本机架构。未首发的包不提前进入可安装目录，避免查询或升级检查失败。不会在上游另接第二条 OCI 发布链路。
 
 验证必须在 Actions 覆盖：两架构真实包的无凭据验证、单文件 manifest 与多文件 index 生成、版本编码、压缩/名称/版本/架构重复拒绝、客户端 index 选择及错误拒绝，以及包安装链路。Rust 格式化/测试/Clippy/编译和任何包构建均不在本机执行；该操作需要通过 GitHub Actions 执行。正式 GHCR 写入还需检验调用仓库 `GITHUB_TOKEN` 的包权限、同摘要重试与不同摘要拒绝，不能以本地静态检查代替。
 
@@ -57,7 +53,7 @@ PACKAGE_NAME=cirrus PUBLISH=false \
 
 Clavis 直接接收自维护 [wxmyyds/quickshell](https://github.com/wxmyyds/quickshell)
 最新正式 Release 的 `clavis-shell-<version>-<pkgrel>-x86_64.pkg.tar.zst`。
-`download-clavis-release.sh` 先固定 tag，再下载唯一匹配包及 `SHA256SUMS`，
+`download-release-packages.sh` 按其 `release.json` 先固定 tag，再下载唯一匹配包及 `SHA256SUMS`，
 校验 SHA-256、`.PKGINFO` 的包名、完整版本与架构，随后复用现有 namcap、artifact
 和 OCI 发布流程。包字节和 pkgrel 保持上游原样，不克隆源码、不重打包，
 无 Release、缺少资产或校验不一致均直接失败，不回退到源码或 Check artifact。

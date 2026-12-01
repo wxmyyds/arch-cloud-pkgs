@@ -53,6 +53,12 @@ source = "github"
 github = "anefzaoui/misterdownloadmanager"
 use_latest_release = true
 
+# Cirrus：直接导入正式 Release 的 x86_64 / aarch64 Arch 原包。
+[cirrus]
+source = "github"
+github = "wxmyyds/CirrusMusic"
+use_latest_release = true
+
 # Clavis 只接收正式 Release 的预编译 Arch 包，跟踪 latest release。
 [clavis-shell]
 source = "github"

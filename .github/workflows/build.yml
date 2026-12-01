@@ -89,8 +89,8 @@ jobs:
               if printf '%s\n' "$CHANGED" | grep -Fxq '.github/scripts/prepare-upstream-source.sh'; then
                 printf '%s\n' key-cli
               fi
-              if printf '%s\n' "$CHANGED" | grep -Fxq '.github/scripts/download-clavis-release.sh'; then
-                printf '%s\n' clavis-shell
+              if printf '%s\n' "$CHANGED" | grep -Fxq '.github/scripts/download-release-packages.sh'; then
+                find pkgs -mindepth 2 -maxdepth 2 -name release.json -printf '%h\n' | awk -F/ '{ print $2 }'
               fi
               if printf '%s\n' "$CHANGED" | grep -Fxq '.github/scripts/build-aur-package.sh'; then
                 printf '%s\n' libcava
@@ -143,7 +143,7 @@ jobs:
           echo "常规构建: ${build_pkgs[*]:-(无)}"
           echo "独立依赖构建: ${aux_pkgs[*]:-(无)}"
 
-  # AUR 运行库与 key-cli 独立构建、发布；Clavis 直接获取上游预编译包。
+  # AUR 运行库与 key-cli 独立构建、发布；Release 导入包直接获取上游原包。
   build-aux:
     needs: select
     if: needs.select.outputs.aux_pkgs != '[]'
@@ -226,7 +226,7 @@ jobs:
         run: |
           bash .github/scripts/publish-oci-package.sh "pkgs/$PACKAGE_NAME"/*.pkg.tar.zst
 
-  # 常规包独立 matrix；Clavis 复用同一校验、artifact 和 OCI 发布流程。
+  # 常规包独立 matrix；Release 导入包复用同一校验、artifact 和 OCI 发布流程。
   build:
     needs: [select, build-aux]
     if: always() && needs.select.result == 'success' && needs.select.outputs.pkgs != '[]'
@@ -270,6 +270,16 @@ jobs:
         id: conf
         run: |
           set -euo pipefail
+          emit() {
+            echo "$1" >> "$GITHUB_OUTPUT"
+            echo "$1" >> "$GITHUB_ENV"
+          }
+          if [ -f "pkgs/$PKG/release.json" ]; then
+            emit "release_import=true"
+            emit "namcap_check=true"
+            exit 0
+          fi
+          emit "release_import=false"
           CONF="pkgs/$PKG/build.conf"
           if [ -f "$CONF" ]; then
             # build.conf 只允许受控的变量赋值；逐项解析，禁止把仓库内容当作脚本执行
@@ -305,10 +315,6 @@ jobs:
               printf -v "$key" '%s' "$value"
             done < "$CONF"
           fi
-          emit() {
-            echo "$1" >> "$GITHUB_OUTPUT"
-            echo "$1" >> "$GITHUB_ENV"
-          }
           emit "needs_ndk=${needs_ndk:-false}"
           emit "ndk_version=${ndk_version:-r26d}"
           emit "cache_dirs=${cache_dirs:-target}"
@@ -395,7 +401,7 @@ jobs:
       # （crate 源码、上游 tarball/git 副本），共享不会污染——与 NDK 同类，
       # 归工具链层而非包层；包与包之间绝不共享的是编译产物（见下）
       - name: 恢复工具链缓存（cargo registry / 源码下载）
-        if: matrix.pkg != 'clavis-shell'
+        if: steps.conf.outputs.release_import != 'true'
         uses: actions/cache@v5
         continue-on-error: true
         with:
@@ -414,7 +420,7 @@ jobs:
       # 注意：restore-keys 意味着改 PKGBUILD 后会命中上一次的 target/ 做**增量**
       # 重编（cargo 只重编变化的 crate），不是全量重编——这是有意为之。
       - name: 恢复包构建缓存
-        if: matrix.pkg != 'clavis-shell'
+        if: steps.conf.outputs.release_import != 'true'
         uses: actions/cache@v5
         continue-on-error: true
         with:
@@ -427,17 +433,17 @@ jobs:
       # 便于本地复现/测试；声明式字段见 build.conf。
       # build.conf 的解析结果已由上一步写进 GITHUB_ENV 注入本步环境。
       - name: 准备工具链（按包声明，通用）
-        if: matrix.pkg != 'clavis-shell'
+        if: steps.conf.outputs.release_import != 'true'
         run: bash .github/scripts/prepare-toolchain.sh "pkgs/$PKG"
 
-      - name: 获取 Clavis 正式 Release 预编译包
-        if: matrix.pkg == 'clavis-shell'
+      - name: 获取正式 Release 预编译包
+        if: steps.conf.outputs.release_import == 'true'
         run: |
           pacman -S --needed --noconfirm curl jq
-          bash .github/scripts/download-clavis-release.sh "pkgs/$PKG"
+          bash .github/scripts/download-release-packages.sh "pkgs/$PKG"
 
       - name: 构建 ${{ matrix.pkg }}
-        if: matrix.pkg != 'clavis-shell'
+        if: steps.conf.outputs.release_import != 'true'
         env:
           # 同样只走 env，不在 run: 里展开 ${{ }}
           MAKEPKG_FLAGS: ${{ steps.conf.outputs.makepkg_flags }}
@@ -533,10 +539,7 @@ jobs:
           pacman -S --needed --noconfirm curl jq
           shopt -s nullglob
           files=("pkgs/$PACKAGE_NAME"/*.pkg.tar.zst)
-          for file in "${files[@]}"; do
-            PACKAGE_NAME="$(bsdtar -xOf "$file" .PKGINFO | awk -F ' = ' '$1 == "pkgname" { print $2; exit }')" \
-              bash .github/scripts/publish-oci-package.sh "$file"
-          done
+          bash .github/scripts/publish-oci-package.sh "${files[@]}"
 
   cleanup:
     name: Remove consumed package artifacts
