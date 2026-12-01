@@ -1,0 +1,156 @@
+# Maintainer: wxmyyds <wxmyyds0601@163.com>
+# 官方 Linux x86_64 deb 重打包；每次构建固定 latest 正式 Release 的 tag，
+# 从同一 Release 的 SHA256SUMS.txt 取摘要，由 makepkg 校验下载内容。
+# 保留 GUI、CLI、MCP、浏览器 native messaging host、扩展和系统级注册清单。
+
+pkgname=misterdownloadmanager
+pkgrel=1
+pkgdesc='Download manager with browser integration, video and torrent support — upstream prebuilt deb repack'
+arch=('x86_64')
+url='https://github.com/anefzaoui/misterdownloadmanager'
+license=('GPL-3.0-or-later')
+depends=(
+    # 四个程序的 ELF NEEDED；最高 GLIBC 符号版本为 2.35。
+    'glibc>=2.35'
+    'libgcc'               # libgcc_s.so.1
+    # GUI 通过 dlopen 加载，不能只按 ldd 声明依赖；Linux 界面不使用 GTK。
+    'dbus'                 # libdbus-1.so.3
+    'libglvnd'             # libGL.so.1 / libEGL.so.1
+    'libx11'               # libX11.so.6 / libX11-xcb.so.1
+    'libxcb'               # libxcb.so.1
+    'libxcursor'           # libXcursor.so.1
+    'libxi'                # libXi.so.6
+    'libxrender'           # libXrender.so.1
+    'libxkbcommon'          # libxkbcommon.so.0
+    'libxkbcommon-x11'      # libxkbcommon-x11.so.0
+    'wayland'              # libwayland-client.so.0 / libwayland-egl.so.1
+    'ca-certificates'      # 下载时使用系统证书
+    'hicolor-icon-theme'
+    'xdg-desktop-portal'   # rfd 文件选择对话框；需桌面环境的 portal 后端
+)
+optdepends=(
+    'vulkan-icd-loader: optional Vulkan renderer (requires a matching graphics driver)'
+    'xdg-utils: open downloaded files and web links'
+)
+makedepends=('curl' 'jq' 'desktop-file-utils')
+options=('!strip' '!debug' '!emptydirs')
+
+_latest_url="$(curl -fsSI --connect-timeout 15 --max-time 60 \
+    -o /dev/null -w '%{redirect_url}' "${url}/releases/latest")" || {
+    echo >&2 '!! 无法解析 Mister Download Manager 最新正式 Release'
+    exit 1
+}
+_tag="${_latest_url##*/}"
+[[ "$_latest_url" == "${url}/releases/tag/${_tag}" && "$_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+    echo >&2 "!! Release tag 或重定向地址异常：$_latest_url"
+    exit 1
+}
+pkgver="${_tag#v}"
+_urlrel="${url}/releases/download/${_tag}"
+_deb_name="MisterDownloadManager-${pkgver}-linux-x86_64.deb"
+_deb="${pkgname}-${pkgver}-x86_64.deb"
+
+_sums="$(curl -fsSL --connect-timeout 15 --max-time 60 "${_urlrel}/SHA256SUMS.txt")" || {
+    echo >&2 '!! 无法获取 Release 的 SHA256SUMS.txt'
+    exit 1
+}
+# 必须恰好命中一个固定资产名；重复、缺项和非法摘要均失败。
+_deb_sha="$(awk -v name="$_deb_name" '$2 == name { print $1 }' <<<"$_sums" | tr -d '\r')"
+[[ "$_deb_sha" =~ ^[0-9a-f]{64}$ ]] || {
+    echo >&2 "!! SHA256SUMS.txt 中 ${_deb_name} 的摘要缺失、重复或格式异常"
+    exit 1
+}
+
+source=("${_deb}::${_urlrel}/${_deb_name}")
+sha256sums=("$_deb_sha")
+noextract=("$_deb")
+
+_programs=(
+    misterdownloadmanager
+    misterdownloadmanager-cli
+    misterdownloadmanager-mcp
+    misterdownloadmanager-nmhost
+)
+
+prepare() {
+    cd "$srcdir"
+
+    [[ "$(bsdtar -xOf "$_deb" debian-binary)" == '2.0' ]] || {
+        echo >&2 '!! 不是受支持的 Debian 2.0 归档'
+        return 1
+    }
+    # 当前官方 deb 使用 zstd；布局变化须明确失败，不尝试旧压缩格式。
+    rm -rf "$srcdir/deb"
+    mkdir -p "$srcdir/deb"
+    bsdtar -xf "$_deb" -C "$srcdir/deb" control.tar.zst data.tar.zst || return 1
+
+    local control ctl_pkg ctl_ver ctl_arch
+    control="$(bsdtar -xOf "$srcdir/deb/control.tar.zst" ./control)" || return 1
+    ctl_pkg="$(awk '/^Package: / { print $2 }' <<<"$control")"
+    ctl_ver="$(awk '/^Version: / { print $2 }' <<<"$control")"
+    ctl_arch="$(awk '/^Architecture: / { print $2 }' <<<"$control")"
+    [[ "$ctl_pkg" == "$pkgname" && "$ctl_ver" == "$pkgver" && "$ctl_arch" == 'amd64' ]] || {
+        echo >&2 "!! deb 元数据与 Release 不一致：Package=$ctl_pkg Version=$ctl_ver Architecture=$ctl_arch"
+        return 1
+    }
+}
+
+package() {
+    bsdtar -xf "$srcdir/deb/data.tar.zst" -C "$pkgdir" || return 1
+
+    local program binary libraries
+    for program in "${_programs[@]}"; do
+        binary="$pkgdir/usr/bin/$program"
+        [[ -x "$binary" && "$(head -c4 "$binary")" == $'\177ELF' ]] || {
+            echo >&2 "!! 程序缺失、不可执行或不是 ELF：$program"
+            return 1
+        }
+        libraries="$(LC_ALL=C ldd "$binary")" || {
+            echo >&2 "!! 无法检查 $program 的动态库"
+            return 1
+        }
+        if [[ "$libraries" == *'not found'* ]]; then
+            printf '!! %s 存在缺失的动态库：\n%s\n' "$program" "$libraries" >&2
+            return 1
+        fi
+    done
+
+    local desktop="$pkgdir/usr/share/applications/$pkgname.desktop"
+    [[ -f "$desktop" ]] || { echo >&2 '!! desktop 文件缺失'; return 1; }
+    desktop-file-validate "$desktop" || return 1
+    grep -Fxq 'Exec=misterdownloadmanager %U' "$desktop" || return 1
+    grep -Fxq 'Icon=misterdownloadmanager' "$desktop" || return 1
+    [[ -s "$pkgdir/usr/share/icons/hicolor/256x256/apps/$pkgname.png" ]] || {
+        echo >&2 '!! 应用图标缺失'
+        return 1
+    }
+
+    # 上游在 /usr/share 下查找随包扩展，保留其原始布局。
+    local resources="$pkgdir/usr/share/$pkgname"
+    jq -e --arg version "$pkgver" '.version == $version and .manifest_version == 3' \
+        "$resources/extension-chromium/manifest.json" >/dev/null || return 1
+    [[ -s "$resources/mdm-firefox.xpi" ]] || { echo >&2 '!! Firefox 扩展缺失'; return 1; }
+
+    # 所有浏览器清单必须指向已安装的 helper；不在安装脚本中写入用户目录。
+    local directory manifest
+    for directory in etc/chromium etc/opt/chrome etc/opt/edge usr/lib/mozilla; do
+        manifest="$pkgdir/$directory/native-messaging-hosts/com.misterdownloadmanager.host.json"
+        jq -e '.name == "com.misterdownloadmanager.host"
+            and .path == "/usr/bin/misterdownloadmanager-nmhost"
+            and .type == "stdio"' "$manifest" >/dev/null || return 1
+        if [[ "$directory" == 'usr/lib/mozilla' ]]; then
+            jq -e '.allowed_extensions | index("integration@misterdownloadmanager.com") != null' \
+                "$manifest" >/dev/null || return 1
+        else
+            jq -e '.allowed_origins | type == "array" and length > 0' \
+                "$manifest" >/dev/null || return 1
+        fi
+    done
+
+    [[ -s "$pkgdir/usr/share/doc/$pkgname/ATTRIBUTION.md" ]] || {
+        echo >&2 '!! 第三方许可声明缺失'
+        return 1
+    }
+    install -Dm644 "$pkgdir/usr/share/doc/$pkgname/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

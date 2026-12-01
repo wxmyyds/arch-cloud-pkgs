@@ -20,6 +20,12 @@
       "version": "1.0.0-1",
       "url": "https://aur.archlinux.org/packages/libcava"
     },
+    "misterdownloadmanager": {
+      "version": "v0.5.2",
+      "gitref": "refs/tags/v0.5.2",
+      "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/tag/v0.5.2",
+      "creation_time": "2026-11-09T22:07:32Z"
+    },
     "neriplayer": {
       "version": "NeriPlayer-26.11.40996",
       "gitref": "refs/tags/NeriPlayer-26.11.40996",

@@ -47,6 +47,12 @@ source = "github"
 github = "duxlabs-dev/dux-files"
 use_latest_release = true
 
+# Mister Download Manager：正式 Release tag 形如 v0.5.2。
+[misterdownloadmanager]
+source = "github"
+github = "anefzaoui/misterdownloadmanager"
+use_latest_release = true
+
 # Clavis 只接收正式 Release 的预编译 Arch 包，跟踪 latest release。
 [clavis-shell]
 source = "github"
