@@ -18,6 +18,7 @@ jq -e '
     and (.checksums | type == "string" and test("^[A-Za-z0-9][A-Za-z0-9._-]*$"))
     and (.tag_pattern | type == "string" and startswith("^v") and endswith("$"))
 ' "$config" >/dev/null
+: "${GITHUB_TOKEN:?GITHUB_TOKEN is required for GitHub release metadata}"
 repo="$(jq -r '.repository' "$config")"
 checksums="$(jq -r '.checksums' "$config")"
 tag_pattern="$(jq -r '.tag_pattern' "$config")"
@@ -26,7 +27,9 @@ mapfile -t arches < <(jq -r '.architectures[]' "$config")
 workdir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/release-packages.XXXXXX")"
 trap 'rm -rf -- "$workdir"' EXIT
 curl_args=(--fail --silent --show-error --location --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180)
-curl "${curl_args[@]}" "https://api.github.com/repos/$repo/releases/latest" -o "$workdir/release.json"
+curl "${curl_args[@]}" -H "Authorization: Bearer $GITHUB_TOKEN" \
+    -H "Accept: application/vnd.github+json" \
+    "https://api.github.com/repos/$repo/releases/latest" -o "$workdir/release.json"
 jq -e '.draft == false and .prerelease == false' "$workdir/release.json" >/dev/null
 tag="$(jq -er '.tag_name' "$workdir/release.json")"
 jq -en --arg tag "$tag" --arg pattern "$tag_pattern" '$tag | test($pattern)' >/dev/null || {

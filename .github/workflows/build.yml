@@ -438,6 +438,8 @@ jobs:
 
       - name: 获取正式 Release 预编译包
         if: steps.conf.outputs.release_import == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           pacman -S --needed --noconfirm curl jq
           bash .github/scripts/download-release-packages.sh "pkgs/$PKG"

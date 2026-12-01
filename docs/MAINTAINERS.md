@@ -41,7 +41,7 @@
 - 版本 tag 已存在时，只有根 manifest/index 摘要完全相同才可幂等跳过；任何不同摘要（包括架构集合或元数据变化）都失败，必须抬版本或 pkgrel。
 - `PUBLISH=false` 完成全部包验证、leaf/index 生成和 SHA-256 计算，输出一行 JSON 验证报告后退出；不访问网络、不请求 token、不需要认证。仓库现有构建流程在不发布时也执行这个相同入口。
 
-Cirrus 的 x86_64 / aarch64 Arch 包只在 `wxmyyds/CirrusMusic` 的 Release 中构建。本仓库通过 `pkgs/cirrus/release.json` 声明上游和完整架构集合，由 `download-release-packages.sh` 固定最新正式 tag，再下载 `SHA256SUMS.txt` 和各架构唯一原包。Clavis 的单架构原包也使用同一个导入器，配置位于 `pkgs/clavis-shell/release.json`；旧的专用下载脚本和占位 PKGBUILD 已移除。
+Cirrus 的 x86_64 / aarch64 Arch 包只在 `wxmyyds/CirrusMusic` 的 Release 中构建。本仓库通过 `pkgs/cirrus/release.json` 声明上游和完整架构集合，由 `download-release-packages.sh` 使用 Actions 自带的 `GITHUB_TOKEN` 查询并固定最新正式 tag，再下载 `SHA256SUMS.txt` 和各架构唯一原包。令牌只用于 GitHub API 请求，不发送到 Release 资产下载地址。Clavis 的单架构原包也使用同一个导入器，配置位于 `pkgs/clavis-shell/release.json`；旧的专用下载脚本和占位 PKGBUILD 已移除。
 
 导入器逐一核对 SHA-256、`.PKGINFO` 的包名、版本和架构；缺少架构、重复资产或两架构版本/pkgrel 不一致均失败。两架构必须一次交给现有 `publish-oci-package.sh`，生成一个版本对应的 OCI index，不能分两次向同一个不可变版本 tag 发布。包字节、pkgrel 与上游声明的 Qt 精确版本、FFmpeg SONAME 依赖保持不变；依赖已漂移时应由上游重新发布原包，不能修改包元数据放宽限制。
 
