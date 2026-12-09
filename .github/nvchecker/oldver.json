@@ -20,7 +20,7 @@
       "creation_time": "2026-11-08T15:47:20Z"
     },
     "google-chrome": {
-      "version": "158.0.8127.107"
+      "version": "159.0.8154.58"
     },
     "key-cli": {
       "version": "20260928.054403",
@@ -39,10 +39,10 @@
       "creation_time": "2026-11-09T22:07:32Z"
     },
     "neriplayer": {
-      "version": "NeriPlayer-26.12.8333",
-      "gitref": "refs/tags/NeriPlayer-26.12.8333",
-      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.12.8333",
-      "creation_time": "2026-12-06T11:18:51Z"
+      "version": "NeriPlayer-26.12.12416",
+      "gitref": "refs/tags/NeriPlayer-26.12.12416",
+      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.12.12416",
+      "creation_time": "2026-12-09T07:24:53Z"
     },
     "wechat": {
       "version": "4.1.13"
