@@ -86,9 +86,6 @@ jobs:
             fi
             {
               printf '%s\n' "$CHANGED" | awk -F/ '$1 == "pkgs" && NF >= 2 { print $2 }'
-              if printf '%s\n' "$CHANGED" | grep -Fxq '.github/scripts/prepare-upstream-source.sh'; then
-                printf '%s\n' key-cli
-              fi
               if printf '%s\n' "$CHANGED" | grep -Fxq '.github/scripts/download-release-packages.sh'; then
                 find pkgs -mindepth 2 -maxdepth 2 -name release.json -printf '%h\n' | awk -F/ '{ print $2 }'
               fi
@@ -122,7 +119,7 @@ jobs:
           aux_pkgs=()
           for n in "${names[@]}"; do
             case "$n" in
-              key-cli|libcava) aux_pkgs+=("$n") ;;
+              libcava) aux_pkgs+=("$n") ;;
               *) build_pkgs+=("$n") ;;
             esac
           done
@@ -143,7 +140,7 @@ jobs:
           echo "常规构建: ${build_pkgs[*]:-(无)}"
           echo "独立依赖构建: ${aux_pkgs[*]:-(无)}"
 
-  # AUR 运行库与 key-cli 独立构建、发布；Release 导入包直接获取上游原包。
+  # AUR 运行库独立构建、发布；Release 导入包直接获取上游原包。
   build-aux:
     needs: select
     if: needs.select.outputs.aux_pkgs != '[]'
@@ -186,22 +183,9 @@ jobs:
             export AUR_PKGREL_OVERRIDE="$(tr -d '[:space:]' < "$d/pkgrel")"
             echo "AUR pkgrel override: $AUR_PKGREL_OVERRIDE"
           fi
-          if [ "$PKG" = key-cli ]; then
-            bash .github/scripts/prepare-toolchain.sh "$d"
-            bash .github/scripts/prepare-upstream-source.sh StatIndet/key-cli key-cli "$d"
-            runtime_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/key-cli-xdg.XXXXXX")"
-            chmod 700 "$runtime_dir"
-            chown builder:builder "$runtime_dir"
-            trap 'rm -rf -- "$runtime_dir"' EXIT
-            (cd "$d" && sudo -u builder env XDG_RUNTIME_DIR="$runtime_dir" makepkg -sf --noconfirm)
-            rm -f "$d"/*-debug-*.pkg.tar.zst "$d"/key-cli-keyboard-access-*.pkg.tar.zst "$d"/key-cli-cpu-power-access-*.pkg.tar.zst
-            shopt -s nullglob
-            files=("$d"/key-cli-*.pkg.tar.zst)
-          else
-            bash .github/scripts/build-aur-package.sh "$PKG" "$d"
-            shopt -s nullglob
-            files=("$d"/*.pkg.tar.zst)
-          fi
+          bash .github/scripts/build-aur-package.sh "$PKG" "$d"
+          shopt -s nullglob
+          files=("$d"/*.pkg.tar.zst)
           if [ "${#files[@]}" -ne 1 ]; then
             echo "::error::预期一个 $PKG 包，实际 ${#files[@]} 个"
             exit 1

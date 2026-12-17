@@ -1,0 +1,8 @@
+{
+  "repository": "wxmyyds/clavis-polkit",
+  "architectures": [
+    "x86_64"
+  ],
+  "checksums": "SHA256SUMS",
+  "tag_pattern": "^v20[0-9]{2}\\.[1-9][0-9]?\\.[1-9][0-9]?(\\.[1-9][0-9]*)?$"
+}

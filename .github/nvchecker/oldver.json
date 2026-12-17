@@ -13,6 +13,12 @@
       "url": "https://github.com/wxmyyds/quickshell/releases/tag/v2026.12.1",
       "creation_time": "2026-12-01T00:16:58Z"
     },
+    "clavis-polkit": {
+      "version": "v2026.12.17",
+      "gitref": "refs/tags/v2026.12.17",
+      "url": "https://github.com/wxmyyds/clavis-polkit/releases/tag/v2026.12.17",
+      "creation_time": "2026-12-17T03:24:27Z"
+    },
     "dux-files": {
       "version": "v2.1.2",
       "gitref": "refs/tags/v2.1.2",
@@ -21,12 +27,6 @@
     },
     "google-chrome": {
       "version": "159.0.8154.107"
-    },
-    "key-cli": {
-      "version": "20260928.054403",
-      "revision": "3aed1bdeed204ad6e9714d676b5008943f69920c",
-      "url": "https://github.com/StatIndet/key-cli/commit/3aed1bdeed204ad6e9714d676b5008943f69920c",
-      "revision_creation_time": "2026-09-28T05:44:03Z"
     },
     "libcava": {
       "version": "1.0.0-1",

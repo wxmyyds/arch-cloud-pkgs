@@ -65,11 +65,10 @@ source = "github"
 github = "wxmyyds/quickshell"
 use_latest_release = true
 
-# key-cli 仍从 main 源码构建，跟踪最新提交。
-[key-cli]
+[clavis-polkit]
 source = "github"
-github = "StatIndet/key-cli"
-branch = "main"
+github = "wxmyyds/clavis-polkit"
+use_latest_release = true
 
 # Clavis 运行库独立跟踪 AUR 版本；更新会只触发对应 AUR 包构建。
 [libcava]

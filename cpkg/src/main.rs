@@ -1218,7 +1218,7 @@ mod tests {
     fn non_cloud_commands_are_rejected() {
         let subcommand = [OsString::from("install"), OsString::from("clavis-shell")];
         assert!(pacman_action(&subcommand).is_err());
-        let removal = [OsString::from("-Rns"), OsString::from("key-cli")];
+        let removal = [OsString::from("-Rns"), OsString::from("local-only-package")];
         assert!(pacman_action(&removal).is_err());
     }
 
@@ -1239,7 +1239,7 @@ mod tests {
     fn clavis_dependency_order_includes_all_runtime_packages() {
         let catalog: Catalog = serde_json::from_str(include_str!("../packages.json")).unwrap();
         let order = dependency_order(&catalog, &["clavis-shell".to_owned()]).unwrap();
-        assert_eq!(order, vec!["key-cli", "libcava", "clavis-shell"].into_iter().map(str::to_owned).collect::<Vec<_>>());
+        assert_eq!(order, vec!["libcava", "clavis-shell"].into_iter().map(str::to_owned).collect::<Vec<_>>());
     }
 
     fn transaction_metadata(name: &str) -> PackageMetadata {
@@ -1255,7 +1255,7 @@ mod tests {
 
     #[test]
     fn only_unrequested_fresh_packages_install_as_dependencies() {
-        let fresh_dependency = TransactionPackage { metadata: transaction_metadata("key-cli"), current: None, target: false };
+        let fresh_dependency = TransactionPackage { metadata: transaction_metadata("libcava"), current: None, target: false };
         assert!(fresh_dependency.fresh_dependency());
 
         let requested = TransactionPackage { metadata: transaction_metadata("clavis-shell"), current: None, target: true };
@@ -1285,13 +1285,13 @@ mod tests {
         let args = [
             OsString::from("-S"),
             OsString::from("clavis-shell=1.2.3-1"),
-            OsString::from("key-cli"),
+            OsString::from("libcava"),
             OsString::from("--noconfirm"),
         ];
         let (targets, forwarded) = parse_install_args(&args).unwrap();
         assert_eq!(targets, vec![
             ("clavis-shell".to_owned(), Some("1.2.3-1".to_owned())),
-            ("key-cli".to_owned(), None),
+            ("libcava".to_owned(), None),
         ]);
         assert_eq!(forwarded, vec![OsString::from("--noconfirm")]);
     }

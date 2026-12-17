@@ -51,7 +51,11 @@ Cirrus 的双架构原包已通过 Actions 验证并正式发布，两个架构�
 
 ## 相关文档
 
-Clavis 直接接收自维护 [wxmyyds/quickshell](https://github.com/wxmyyds/quickshell)
+Clavis Polkit 直接接收公开 [wxmyyds/clavis-polkit](https://github.com/wxmyyds/clavis-polkit)
+正式 Release 的 `clavis-polkit-<version>-<pkgrel>-x86_64.pkg.tar.zst`。配置位于
+`pkgs/clavis-polkit/release.json`，与 Clavis Shell 共用校验、artifact 和 OCI 发布入口；
+仅保留 Arch 原包与其 SHA-256 清单，不在云端重编或修改包内容。
+
 最新正式 Release 的 `clavis-shell-<version>-<pkgrel>-x86_64.pkg.tar.zst`。
 `download-release-packages.sh` 按其 `release.json` 先固定 tag，再下载唯一匹配包及 `SHA256SUMS`，
 校验 SHA-256、`.PKGINFO` 的包名、完整版本与架构，随后复用现有 namcap、artifact
@@ -59,8 +63,7 @@ Clavis 直接接收自维护 [wxmyyds/quickshell](https://github.com/wxmyyds/qui
 无 Release、缺少资产或校验不一致均直接失败，不回退到源码或 Check artifact。
 
 `clavis_ref` 源码分支入口及其 Clavis 运行依赖安装链路已删除；源码修改和验证
-在 fork 中完成。`key-cli` 仍从 `StatIndet/key-cli` 的 main 构建，libcava 独立构建；
-仅选择 Clavis 不会再连带重建这两个运行依赖。M3Shapes 已在 Clavis 内置，
+在 fork 中完成。libcava 独立构建；仅选择 Clavis 不会再连带重建运行依赖。M3Shapes 已在 Clavis 内置，
 云仓不再单独维护或发布其外部库包。
 
 上游检测改为跟踪 fork 的 latest release。迁移时移除旧 main 提交形式的 Clavis
