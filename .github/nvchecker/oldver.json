@@ -20,10 +20,10 @@
       "creation_time": "2026-12-01T00:16:58Z"
     },
     "dux-files": {
-      "version": "v2.2.0",
-      "gitref": "refs/tags/v2.2.0",
-      "url": "https://github.com/duxlabs-dev/dux-files/releases/tag/v2.2.0",
-      "creation_time": "2026-12-17T19:18:08Z"
+      "version": "v2.2.1",
+      "gitref": "refs/tags/v2.2.1",
+      "url": "https://github.com/duxlabs-dev/dux-files/releases/tag/v2.2.1",
+      "creation_time": "2026-12-18T20:13:33Z"
     },
     "google-chrome": {
       "version": "159.0.8154.112"
