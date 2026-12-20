@@ -33,16 +33,16 @@
       "url": "https://aur.archlinux.org/packages/libcava"
     },
     "misterdownloadmanager": {
-      "version": "v0.6.0",
-      "gitref": "refs/tags/v0.6.0",
-      "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/tag/v0.6.0",
-      "creation_time": "2026-12-14T12:22:46Z"
+      "version": "v0.6.1",
+      "gitref": "refs/tags/v0.6.1",
+      "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/tag/v0.6.1",
+      "creation_time": "2026-12-20T04:07:44Z"
     },
     "neriplayer": {
-      "version": "NeriPlayer-26.12.25033",
-      "gitref": "refs/tags/NeriPlayer-26.12.25033",
-      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.12.25033",
-      "creation_time": "2026-12-18T01:38:25Z"
+      "version": "NeriPlayer-26.12.27364",
+      "gitref": "refs/tags/NeriPlayer-26.12.27364",
+      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.12.27364",
+      "creation_time": "2026-12-19T16:31:33Z"
     },
     "wechat": {
       "version": "4.1.13"
