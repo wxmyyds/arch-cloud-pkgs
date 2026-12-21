@@ -39,10 +39,10 @@
       "creation_time": "2026-12-20T04:07:44Z"
     },
     "neriplayer": {
-      "version": "NeriPlayer-26.12.27364",
-      "gitref": "refs/tags/NeriPlayer-26.12.27364",
-      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.12.27364",
-      "creation_time": "2026-12-19T16:31:33Z"
+      "version": "NeriPlayer-26.12.28931",
+      "gitref": "refs/tags/NeriPlayer-26.12.28931",
+      "url": "https://github.com/cwuom/NeriPlayer-Desktop/releases/tag/NeriPlayer-26.12.28931",
+      "creation_time": "2026-12-20T18:38:05Z"
     },
     "wechat": {
       "version": "4.1.13"
