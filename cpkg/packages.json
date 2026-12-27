@@ -5,7 +5,7 @@
     { "name": "cirrus", "description": "Third-party NetEase Cloud Music client for x86_64 and aarch64" },
     { "name": "clavis-polkit", "description": "Qt 6 Polkit authentication agent with an MD3 Expressive dialog" },
     { "name": "clavis-shell", "description": "Clavis desktop shell with native system services", "depends": ["libcava"] },
-    { "name": "dux-files", "description": "Dux Labs Wayland file manager" },
+    { "name": "dux-files", "description": "Dux Labs Wayland file manager", "provides": ["dfiles"] },
     { "name": "google-chrome", "description": "Google Chrome stable for Arch Linux" },
     { "name": "libcava", "description": "Cava library built for Clavis Shell" },
     { "name": "misterdownloadmanager", "description": "Mister Download Manager with browser, video and torrent support" },

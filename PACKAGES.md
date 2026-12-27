@@ -6,7 +6,7 @@
 
 | 包名 | 上游 | 说明 |
 |------|------|------|
-| cpkg | [本仓库](https://github.com/wxmyyds/arch-cloud-pkgs) | GHCR 云端包客户端；由本仓库从当前提交构建并发布。用 `cpkg -S cpkg` 安装，之后可用 `cpkg -Syu` 自更新。目前云端包为 x86_64；客户端 Actions 另提供 aarch64 原生二进制 artifact |
+| cpkg | [本仓库](https://github.com/wxmyyds/arch-cloud-pkgs) | GHCR 云端包客户端；[查询、事务摘要和下载进度](docs/USAGE.md)采用 pacman 风格，由本仓库从当前提交构建并发布。用 `cpkg -S cpkg` 安装，之后可用 `cpkg -Syu` 自更新。目前云端包为 x86_64；客户端 Actions 另提供 aarch64 原生二进制 artifact |
 | wechat | [腾讯微信](https://linux.weixin.qq.com/) | Tencent WeChat for Linux without the Mini Programs runtime. Repackaged from the official x86_64 AppImage. The build verifies the full payload SHA-256 before removing `RadiumWMPF`. No FUSE, AppArmor setup or SUID sandbox is required. |
 | google-chrome | [Google](https://www.google.com/chrome) | Google 官方 Chrome .deb 重打包；版本与 SHA256 从官方 apt 索引动态解析并由 makepkg 落地校验，打包逻辑对齐 AUR 同名包。`paru -Syu` 提示同版本“升级”时跳过 |
 | cirrus | [wxmyyds/CirrusMusic](https://github.com/wxmyyds/CirrusMusic) | 网易云音乐第三方客户端；直接导入最新正式 Release 的 x86_64 / aarch64 `.pkg.tar.zst` 原包，校验 `SHA256SUMS.txt` 与 `.PKGINFO`，两架构以同一 OCI index 发布。保留上游 Qt 精确版本和 FFmpeg SONAME 依赖，不重编、不修改包元数据；已加入 `cpkg` 可安装目录，使用 `cpkg -S cirrus` 安装 |
