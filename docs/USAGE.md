@@ -48,7 +48,7 @@ Manually install `clavis-shell` and `libcava`. The independent `clavis-polkit` r
 
 - Cirrus 尚未首发，当前未加入 cpkg 可安装目录。其 x86_64 和 aarch64 Arch 包将只由 CirrusMusic 上游 Release 构建，再经本仓库统一发布器上传；成功发布并确认可匿名拉取后才启用目录条目。本仓库不重编译 Cirrus。
 - `dux-files` 运行时依赖官方仓库的 `quickshell` 和 `qt6-declarative`；PDF 预览可选装 `qt6-webengine`。用户服务可用 `systemctl --user enable --now dfiles` 启用。
-- `wechat` 目前只提供 x86_64 包，由官方 AppImage 重打包；不需要 FUSE。
+- `wechat` 仅提供 x86_64 包，由官方 AppImage 重打包，不需要 FUSE。自 `4.1.13-4` 起不再包含 `RadiumWMPF` 小程序运行时。小程序不可用，视频号、部分内嵌网页等共用该运行时的功能也可能受影响。
 - 客户端语言按 `LC_ALL`、`LC_MESSAGES`、`LANG` 顺序选择；简体中文 locale 显示中文，其他情况显示英文。
 
 完整包列表见 [PACKAGES.md](../PACKAGES.md)。

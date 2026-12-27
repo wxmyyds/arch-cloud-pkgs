@@ -14,13 +14,12 @@
 # 官方 AppRun 会把 payload 安装到 /opt/wechat-appimage/app 并配置 AppArmor/SUID。
 # 本包改为直接解包 payload 到 /opt/wechat 并由 /usr/bin/wechat 启动：不依赖 FUSE、
 # 不需要 root 首次安装、不安装 AppArmor 规则，也不设置 SUID sandbox（Arch 默认
-# 允许非特权 user namespace，CEF 走 namespace sandbox 即可）。
+# 允许非特权 user namespace）。校验完整 payload 后移除小程序运行时 RadiumWMPF。
 
 pkgname=wechat
-# 预编译 AppImage 包含大量内置 ELF；namcap 扫描约 1 GB 产物会严重拖慢 CI。
-# 工作流默认执行 namcap，仅此包显式关闭；该字段由 workflow 以纯文本方式读取，不会 source PKGBUILD。
+# 预编译包内含大量 ELF，沿用工作流的 namcap 豁免；下方单独检查裁剪后的链接依赖。
 namcap_check=false
-pkgrel=3
+pkgrel=4
 
 _wechat_latest() {
     local page ver
@@ -48,54 +47,42 @@ pkgver="$(_wechat_latest)" || {
     exit 1
 }
 
-pkgdesc="腾讯官方微信 Linux 桌面客户端（x86_64 AppImage 重打包）"
+pkgdesc="Tencent WeChat for Linux without the Mini Programs runtime"
 arch=('x86_64')
 url="https://linux.weixin.qq.com/"
 license=('LicenseRef-Proprietary')
-# AppImage 已内置 Qt/Chromium(CEF)/VLC 等应用库；以下为主程序与内嵌 CEF 运行时
-# 直接使用、由系统提供的图形、音频、DBus、字体、证书与图标组件。libatomic /
-# gcc-libs 提供 libatomic、libstdc++、libgcc_s。wayland 供原生 Wayland 后端按需
-# dlopen（X11 下不需要）。
+# 按主程序、OCR、XFile、XEditor 和 VLC 插件的 NEEDED 声明系统库。
+# Wayland 由主程序按需加载。只有已移除的 WeChatAppEx 链接 libcups.so.2。
 depends=(
     'alsa-lib'
-    'at-spi2-core'
-    'cairo'
-    'cups'
     'dbus'
-    'expat'
     'fontconfig'
-    'gcc-libs'
     'glib2'
     'glibc'
     'libatomic'
+    'libgcc'
     'libglvnd'
     'libice'
     'libpulse'
     'libsm'
+    'libstdc++'
     'libx11'
     'libxcb'
-    'libxcomposite'
-    'libxdamage'
-    'libxext'
-    'libxfixes'
-    'libxkbcommon'
-    'libxrandr'
-    'mesa'
     'nspr'
     'nss'
-    'pango'
     'systemd-libs'
     'wayland'
     'xcb-util-keysyms'
     'zlib'
 )
+optdepends=('jack: JACK audio output via the bundled VLC plugin')
 makedepends=('desktop-file-utils')
 
 _source_url='https://dldir1v6.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.AppImage'
 source=("WeChatLinux_x86_64-${pkgver}.AppImage::${_source_url}")
 sha256sums=('SKIP')
 
-# 这是已编译的 Qt/CEF 应用，禁止 strip/debug 分包；保留 AppImage 内部的符号链接
+# 这是已编译的 Qt 应用，禁止 strip/debug 分包；保留其余组件的符号链接
 # 和相对目录结构，避免破坏 RPATH/RUNPATH=$ORIGIN。
 options=('!strip' '!debug' '!emptydirs')
 
@@ -156,6 +143,15 @@ prepare() {
     find "$payload_dir" -type d -exec chmod 755 {} +
     find "$payload_dir" -type f -perm /111 -exec chmod 755 {} +
     find "$payload_dir" -type f ! -perm /111 -exec chmod 644 {} +
+
+    # 只裁剪已校验的构建副本。host 由主程序动态加载；runtime 还承载部分内嵌网页。
+    local wmpf="$payload_dir/RadiumWMPF"
+    if [[ ! -d "$wmpf" || -L "$wmpf" || ! -f "$wmpf/host/libwmpf_host_export.so" ||
+          ! -f "$wmpf/runtime/WeChatAppEx" || ! -x "$wmpf/runtime/WeChatAppEx" ]]; then
+        echo >&2 "!! RadiumWMPF 布局已变化，请重新核对小程序运行时与依赖"
+        return 1
+    fi
+    rm -r -- "$wmpf" || return 1
 }
 
 # 校验并安全解包 wechat-payload.tar。
@@ -243,6 +239,22 @@ package() {
     chown -hR 0:0 "$pkgdir/opt/wechat"
     find "$pkgdir/opt/wechat" -type d -exec chmod 755 {} +
     chmod 755 "$pkgdir/opt/wechat/wechat"
+
+    # 校验实际入包目录，防止上游移动运行时、留下悬空链接或新增硬链接依赖。
+    local leftover dynamic
+    leftover="$(find -P "$pkgdir/opt/wechat" \( -name RadiumWMPF -o -name 'WeChatAppEx*' \
+        -o -name 'libwmpf_host_export.so*' -o -xtype l \) -print -quit)" || return 1
+    if [[ -n "$leftover" ]]; then
+        echo >&2 "!! 包中存在小程序组件或悬空符号链接：$leftover"
+        return 1
+    fi
+    dynamic="$(LC_ALL=C find "$pkgdir/opt/wechat" -type f \
+        \( -executable -o -name '*.so' -o -name '*.so.*' -o -name '*.node' \) \
+        -exec readelf -dW -- {} +)" || return 1
+    if grep -E '\(NEEDED\).*\[(libcups|libwmpf_host_export)\.so[.0-9]*\]' <<< "$dynamic" >&2; then
+        echo >&2 "!! 剩余 ELF 仍需 CUPS 或小程序运行时，请重新核对依赖"
+        return 1
+    fi
 
     # 稳定入口：不调用原始 AppRun，直接执行主程序；其 ELF 使用 $ORIGIN
     # RPATH/RUNPATH 查找同目录的内置库，不需要 FUSE 或 --no-sandbox。
