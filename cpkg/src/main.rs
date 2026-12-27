@@ -23,6 +23,7 @@ const MANIFEST_MEDIA_TYPE: &str = "application/vnd.oci.image.manifest.v1+json";
 const ARTIFACT_MEDIA_TYPE: &str = "application/vnd.wxmyyds.cpkg.v1";
 const CONFIG_MEDIA_TYPE: &str = "application/vnd.oci.empty.v1+json";
 const LAYER_MEDIA_TYPE: &str = "application/vnd.wxmyyds.cpkg.pkg.v1";
+const CLOUD_REPOSITORY: &str = "cloud";
 
 fn client_version() -> &'static str {
     option_env!("CPKG_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
@@ -267,10 +268,11 @@ impl RegistryClient {
         let mut buffer = [0u8; 128 * 1024];
         let mut copied = 0u64;
         let progress = ProgressBar::new(metadata.layer.size);
-        progress.set_style(ProgressStyle::with_template(
-            "{msg} [{bar:40.cyan/blue}] {bytes}/{total_bytes} {bytes_per_sec} ETA {eta}",
-        )?);
-        progress.set_message(metadata.name.clone());
+        progress.set_style(
+            ProgressStyle::with_template("{msg} [{bar:40}] {percent:>3}% {bytes_per_sec} ETA {eta}")?
+                .progress_chars("## "),
+        );
+        progress.set_message(format!("{} downloading...", package_filename(metadata)));
         loop {
             let count = response.read(&mut buffer).context(tr!(DownloadBlobReadFailed))?;
             if count == 0 { break; }
@@ -280,7 +282,7 @@ impl RegistryClient {
             progress.set_position(copied);
         }
         file.flush()?;
-        progress.finish_and_clear();
+        progress.finish();
         ensure!(copied == metadata.layer.size, "{}", tr!(DownloadSizeMismatch, expected = metadata.layer.size, actual = copied));
         let actual_digest = format!("sha256:{:x}", hasher.finalize());
         ensure!(actual_digest == metadata.layer.digest, "{}", tr!(DownloadDigestMismatch));
@@ -421,17 +423,70 @@ fn decode_tag(tag: String) -> Option<String> {
     String::from_utf8(decoded).ok()
 }
 
-fn pkginfo_field(pkginfo: &str, key: &str) -> Option<String> {
-    pkginfo.lines().find_map(|line| {
-        let (field, value) = line.split_once(" = ")?;
-        (field == key).then(|| value.to_owned())
-    })
-}
-
 fn validate_digest(digest: &str) -> Result<()> {
     let hex = digest.strip_prefix("sha256:").context(tr!(DigestUnsupported))?;
     ensure!(hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)), "{}", tr!(DigestMalformed));
     Ok(())
+}
+
+fn pkginfo_values(pkginfo: &str, key: &str) -> Vec<String> {
+    pkginfo.lines().filter_map(|line| {
+        let (field, value) = line.split_once(" = ")?;
+        (field == key).then(|| value.to_owned())
+    }).collect()
+}
+
+fn pkginfo_field(pkginfo: &str, key: &str) -> Option<String> {
+    pkginfo_values(pkginfo, key).into_iter().next()
+}
+
+fn pkginfo_size(pkginfo: &str) -> Option<u64> {
+    pkginfo_field(pkginfo, "size")?.parse().ok()
+}
+
+fn info_values(pkginfo: &str, key: &str) -> String {
+    let values = pkginfo_values(pkginfo, key);
+    if values.is_empty() {
+        tr!(InfoNone).to_owned()
+    } else {
+        values.join("  ")
+    }
+}
+
+fn package_filename(metadata: &PackageMetadata) -> String {
+    format!("{}-{}-{}.pkg.tar.zst", metadata.name, metadata.version, metadata.architecture)
+}
+
+fn print_package_info(metadata: &PackageMetadata) {
+    println!("{}", tr!(InfoRepository, repository = CLOUD_REPOSITORY));
+    println!("{}", tr!(InfoName, name = metadata.name));
+    println!("{}", tr!(InfoVersion, version = metadata.version));
+    println!("{}", tr!(InfoDescription, description = metadata.description));
+    println!("{}", tr!(InfoArchitecture, architecture = metadata.architecture));
+    println!("{}", tr!(InfoUrl, url = info_values(&metadata.pkginfo, "url")));
+    println!("{}", tr!(InfoLicenses, licenses = info_values(&metadata.pkginfo, "license")));
+    println!("{}", tr!(InfoGroups, groups = info_values(&metadata.pkginfo, "group")));
+    println!("{}", tr!(InfoProvides, provides = info_values(&metadata.pkginfo, "provides")));
+    println!("{}", tr!(InfoDepends, depends = info_values(&metadata.pkginfo, "depend")));
+
+    let optional = pkginfo_values(&metadata.pkginfo, "optdepend");
+    if optional.is_empty() {
+        println!("{}", tr!(InfoOptionalDeps, value = tr!(InfoNone)));
+    } else {
+        println!("{}", tr!(InfoOptionalDeps, value = &optional[0]));
+        for value in &optional[1..] {
+            println!("{}", tr!(InfoContinuation, value = value));
+        }
+    }
+
+    println!("{}", tr!(InfoConflicts, conflicts = info_values(&metadata.pkginfo, "conflict")));
+    println!("{}", tr!(InfoReplaces, replaces = info_values(&metadata.pkginfo, "replaces")));
+    println!("{}", tr!(InfoDownloadSize, size = format_size_mib(metadata.layer.size)));
+    if let Some(size) = pkginfo_size(&metadata.pkginfo) {
+        println!("{}", tr!(InfoInstalledSize, size = format_size_mib(size)));
+    }
+    println!("{}", tr!(InfoPackager, packager = info_values(&metadata.pkginfo, "packager")));
+    println!("{}", tr!(InfoValidatedBy, value = tr!(InfoValidationValue)));
 }
 
 fn vercmp(left: &str, right: &str) -> Result<i8> {
@@ -548,13 +603,13 @@ fn search_packages(http: &HttpClient, catalog: &Catalog, query: &str) -> Result<
     let pattern = RegexBuilder::new(query).case_insensitive(true).build().context(tr!(SearchPatternInvalid))?;
     let matches: Vec<&CatalogPackage> = catalog.packages.iter().filter(|package| search_matches(package, &pattern)).collect();
     if matches.is_empty() {
-        println!("{}", tr!(SearchNoMatches, query = query));
-        return Ok(());
+        bail!("{}", tr!(SearchNoMatches, query = query));
     }
     for package in matches {
         let version = registry_for(http, catalog, &package.name)?.latest_version()?;
-        println!("ghcr.io/{OWNER}/{} {}", package.name, version);
-        println!("{}: {}", tr!(SearchDescription), package.description);
+        let installed = if installed_version(&package.name)?.is_some() { tr!(InstalledMarker) } else { "" };
+        println!("{CLOUD_REPOSITORY}/{} {}{}", package.name, version, installed);
+        println!("    {}", package.description);
     }
     Ok(())
 }
@@ -722,23 +777,19 @@ fn run() -> Result<()> {
     let catalog = Catalog::load(&http)?;
     match action {
         PacmanAction::List => {
-            println!("{}", tr!(ListHeader));
             for package in &catalog.packages {
                 let version = registry_for(&http, &catalog, &package.name)?.latest_version()?;
-                println!("{:<20} {:<24} {}", package.name, version, package.description);
+                let installed = if installed_version(&package.name)?.is_some() { tr!(InstalledMarker) } else { "" };
+                println!("{CLOUD_REPOSITORY} {} {}{}", package.name, version, installed);
             }
         }
         PacmanAction::Info(packages) => {
-            for package in packages {
-                let registry = registry_for(&http, &catalog, &package)?;
+            for (index, package) in packages.iter().enumerate() {
+                if index > 0 { println!(); }
+                let registry = registry_for(&http, &catalog, package)?;
                 let selected = registry.latest_version()?;
-                let metadata = registry.metadata(&selected, &package)?;
-                println!("{}", tr!(InfoName, name = metadata.name));
-                println!("{}", tr!(InfoVersion, version = metadata.version));
-                println!("{}", tr!(InfoArchitecture, architecture = metadata.architecture));
-                println!("{}", tr!(InfoDescription, description = metadata.description));
-                println!("{}", tr!(InfoLayer, size = metadata.layer.size, digest = metadata.layer.digest));
-                println!("\n{}", metadata.pkginfo);
+                let metadata = registry.metadata(&selected, package)?;
+                print_package_info(&metadata);
             }
         }
         PacmanAction::Search(query) => search_packages(&http, &catalog, &query)?,
@@ -755,18 +806,14 @@ fn check_updates(http: &HttpClient, catalog: &Catalog, names: &[String]) -> Resu
     } else {
         names.iter().map(|name| catalog.find(name)).collect::<Result<Vec<_>>>()?
     };
-    let mut updates = 0;
     for package in packages {
         let Some(current) = installed_version(&package.name)? else { continue; };
         let registry = registry_for(http, catalog, &package.name)?;
         let latest = registry.latest_version()?;
-        match vercmp(&latest, &current)? {
-            1 => { println!("{}", tr!(UpdateAvailable, name = package.name, current = current, latest = latest)); updates += 1; }
-            0 => println!("{}", tr!(UpdateCurrent, name = package.name, version = current)),
-            _ => println!("{}", tr!(UpdateLocalNewer, name = package.name, current = current, latest = latest)),
+        if vercmp(&latest, &current)? > 0 {
+            println!("{}", tr!(UpdateAvailable, repository = CLOUD_REPOSITORY, name = package.name, current = current, latest = latest));
         }
     }
-    if updates == 0 { println!("{}", tr!(UpdateNone)); }
     Ok(())
 }
 
@@ -815,7 +862,7 @@ fn confirmation_accepts(answer: &str) -> bool {
 fn confirm_cloud_transaction(packages: &[TransactionPackage], pacman_args: &[OsString]) -> Result<bool> {
     if !needs_cloud_confirmation(pacman_args) { return Ok(true); }
 
-    println!(":: {}", tr!(TransactionHeader, count = packages.len()));
+    println!("{}", tr!(TransactionHeader, count = packages.len()));
     let name_width = packages.iter().map(|package| package.metadata.name.len()).max().unwrap_or(0);
     for package in packages {
         let name = &package.metadata.name;
@@ -827,6 +874,11 @@ fn confirm_cloud_transaction(packages: &[TransactionPackage], pacman_args: &[OsS
     }
     let download_size = packages.iter().map(|package| package.metadata.layer.size).sum();
     println!("\n{}", tr!(TransactionDownloadSize, size = format_size_mib(download_size)));
+    let installed_size = packages.iter().map(|package| pkginfo_size(&package.metadata.pkginfo)).collect::<Option<Vec<_>>>()
+        .map(|sizes| sizes.into_iter().sum::<u64>());
+    if let Some(installed_size) = installed_size {
+        println!("{}", tr!(TransactionInstalledSize, size = format_size_mib(installed_size)));
+    }
     print!(":: {}{}", tr!(ConfirmTitle), tr!(ConfirmPrompt));
     std::io::stdout().flush()?;
 
@@ -860,7 +912,6 @@ fn install_many(
         if requested.is_none() {
             if let Some(current) = &current {
                 if vercmp(selected, current)? <= 0 {
-                    println!("{}", tr!(InstallAlreadyCurrent, name = package, current = current, latest = selected));
                     continue;
                 }
             }
@@ -868,6 +919,10 @@ fn install_many(
         let metadata = registry.metadata(selected, &package)?;
         let target = requested_names.contains(package.as_str());
         selected_packages.push(TransactionPackage { metadata, current, target });
+    }
+    if selected_packages.is_empty() {
+        println!("{}", tr!(NothingToDo));
+        return Ok(());
     }
     execute_transaction(http, catalog, &selected_packages, pacman_args)
 }
@@ -884,7 +939,7 @@ fn upgrade(http: &HttpClient, catalog: &Catalog, pacman_args: &[OsString]) -> Re
         }
     }
     if candidates.is_empty() {
-        println!("{}", tr!(UpdateNone));
+        println!("{}", tr!(NothingToDo));
         return Ok(());
     }
     execute_transaction(http, catalog, &candidates, pacman_args)
@@ -903,6 +958,7 @@ fn execute_transaction(
     let temporary = tempdir()?;
     let mut dependencies = Vec::new();
     let mut install_paths = Vec::new();
+    println!(":: {}", tr!(DownloadHeader));
     for package in packages {
         let registry = registry_for(http, catalog, &package.metadata.name)?;
         let path = registry.download(&package.metadata, temporary.path())?;
@@ -949,7 +1005,7 @@ fn run_pacman_upgrade(paths: &[PathBuf], pacman_args: &[OsString]) -> Result<()>
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("{}: {error:#}", tr!(ErrorPrefix));
+        eprintln!("{} {error:#}", tr!(ErrorPrefix));
         std::process::exit(1);
     }
 }
@@ -1311,9 +1367,25 @@ mod tests {
 
     #[test]
     fn parses_pkginfo_fields() {
-        let info = "pkgname = demo\npkgver = 1:2.0-3\ndepend = glibc\ndepend = zlib\n";
+        let info = "pkgname = demo\npkgver = 1:2.0-3\ndepend = glibc\ndepend = zlib\noptdepend = jq: for JSON preview\nsize = 123456\n";
         assert_eq!(pkginfo_field(info, "pkgname").as_deref(), Some("demo"));
         assert_eq!(pkginfo_field(info, "pkgver").as_deref(), Some("1:2.0-3"));
+        assert_eq!(pkginfo_values(info, "depend"), ["glibc", "zlib"].into_iter().map(str::to_owned).collect::<Vec<_>>());
+        assert_eq!(pkginfo_values(info, "optdepend"), vec!["jq: for JSON preview".to_owned()]);
+        assert_eq!(pkginfo_size(info), Some(123456));
+    }
+
+    #[test]
+    fn formats_pacman_package_filename() {
+        let metadata = PackageMetadata {
+            name: "demo".to_owned(),
+            version: "1:2.0-3".to_owned(),
+            architecture: "x86_64".to_owned(),
+            description: String::new(),
+            pkginfo: String::new(),
+            layer: Layer { digest: String::new(), size: 0 },
+        };
+        assert_eq!(package_filename(&metadata), "demo-1:2.0-3-x86_64.pkg.tar.zst");
     }
 
     #[test]

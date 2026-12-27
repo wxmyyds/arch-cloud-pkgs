@@ -1,11 +1,11 @@
 pkgname=cpkg
 pkgver=0.1.0.r${CPKG_BUILD_NUMBER:-0}
-pkgrel=1
+pkgrel=2
 pkgdesc='GHCR cloud package client for Arch Linux'
 arch=('x86_64' 'aarch64')
 url='https://github.com/wxmyyds/arch-cloud-pkgs'
 license=('MIT')
-depends=('glibc' 'gcc-libs' 'pacman')
+depends=('glibc' 'libgcc' 'pacman')
 makedepends=('git' 'rust')
 optdepends=('sudo: run package transactions as a regular user')
 options=('!debug' '!lto')
