@@ -2,6 +2,7 @@
   "schema_version": 1,
   "packages": [
     { "name": "cpkg", "description": "GHCR cloud package client for Arch Linux" },
+    { "name": "adb", "description": "Android Debug Bridge from Google's stable SDK Platform-Tools (x86_64)" },
     { "name": "cirrus", "description": "Third-party NetEase Cloud Music client for x86_64 and aarch64" },
     { "name": "clavis-polkit", "description": "Qt 6 Polkit authentication agent with an MD3 Expressive dialog" },
     { "name": "clavis-shell", "description": "Clavis desktop shell with native system services", "depends": ["libcava"] },
