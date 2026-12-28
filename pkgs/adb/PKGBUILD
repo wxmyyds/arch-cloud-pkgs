@@ -1,0 +1,57 @@
+# Maintainer: wxmyyds <wxmyyds0601@163.com>
+pkgname=adb
+pkgrel=1
+pkgdesc="Android Debug Bridge from Google's stable SDK Platform-Tools"
+arch=('x86_64')
+url='https://developer.android.com/tools/releases/platform-tools'
+license=('Apache-2.0')
+depends=('glibc')
+optdepends=('android-udev: additional udev rules for Android USB devices')
+conflicts=('android-tools')
+options=('!strip' '!debug')
+
+# 开发版也有纯数字版本号；按索引里的 stable 频道选取唯一的 Linux 归档。
+_repo='https://dl.google.com/android/repository'
+_index="$(curl -fsSL --proto '=https' --connect-timeout 15 --max-time 60 \
+    "$_repo/repository2-3.xml")" || exit 1
+_linux='(/*/remotePackage[@path="platform-tools" and channelRef/@ref=/*/channel[.="stable"]/@id]/archives/archive[host-os="linux"]/complete)[last()=1]'
+if ! _zip="$(xmllint --nonet --xpath "$_linux/url/text()" - <<<"$_index")" ||
+   [[ ! "$_zip" =~ ^platform-tools_r([0-9]+\.[0-9]+\.[0-9]+)-linux\.zip$ ]]; then
+    echo >&2 '!! 无法从 Google SDK 索引确定唯一的稳定版 Linux Platform-Tools 归档'
+    exit 1
+fi
+pkgver="${BASH_REMATCH[1]}"
+if ! _sha1="$(xmllint --nonet --xpath "$_linux/checksum[@type='sha1']/text()" - <<<"$_index")" ||
+   [[ ! "$_sha1" =~ ^[0-9a-f]{40}$ ]]; then
+    echo >&2 "!! Google SDK 索引中 $_zip 的 SHA-1 缺失或无效"
+    exit 1
+fi
+unset _index
+source=("$_repo/$_zip")
+sha1sums=("$_sha1")
+
+prepare() {
+    cd "$srcdir/platform-tools"
+    grep -Fxq "Pkg.Revision=$pkgver" source.properties || {
+        echo >&2 "!! Platform-Tools 归档版本与索引 $pkgver 不符"
+        return 1
+    }
+    [[ "$(LC_ALL=C file -b adb)" == 'ELF 64-bit LSB '*', x86-64,'* ]] || {
+        echo >&2 '!! adb 不是 Linux x86_64 ELF'
+        return 1
+    }
+}
+
+package() {
+    cd "$srcdir/platform-tools"
+    install -Dm755 adb "$pkgdir/usr/bin/adb"
+    install -Dm644 NOTICE.txt "$pkgdir/usr/share/licenses/$pkgname/NOTICE.txt"
+
+    # 在安装位置核对版本，避免误用归档中未打包的 lib64/。
+    local version
+    version="$("$pkgdir/usr/bin/adb" version)" || return 1
+    [[ "$version" == *$'\n'"Version $pkgver-"* ]] || {
+        echo >&2 "!! adb 自报版本与 Platform-Tools $pkgver 不符：$version"
+        return 1
+    }
+}

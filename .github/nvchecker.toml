@@ -15,6 +15,16 @@ newver = "nvchecker/newver.json"
 http_timeout = 30
 max_concurrency = 4
 
+# Platform-Tools 同时发布开发版；只跟踪 Google 标为 stable 的唯一 Linux 归档。
+[adb]
+source = "htmlparser"
+url = "https://dl.google.com/android/repository/repository2-3.xml"
+is_xml = true
+xpath = '(/*/remotePackage[@path="platform-tools" and channelRef/@ref=/*/channel[.="stable"]/@id]/archives/archive[host-os="linux"]/complete)[last()=1]/url/text()'
+include_regex = 'platform-tools_r[0-9]+\.[0-9]+\.[0-9]+-linux\.zip'
+from_pattern = '^platform-tools_r|-linux\.zip$'
+to_pattern = ''
+
 # Google Chrome stable：直接读官方 apt 索引里的最高版本，去掉 Debian revision
 # （PKGBUILD 里 pkgver 同样是 `${_debver%-*}`）
 [google-chrome]
